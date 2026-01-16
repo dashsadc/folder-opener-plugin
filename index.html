@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件夹路径快捷打开插件</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            padding: 16px;
+            background-color: var(--bg-color, #ffffff);
+            color: var(--text-color, #333333);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 100%;
+        }
+
+        .header {
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color, #e5e6eb);
+        }
+
+        .header h1 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 12px;
+            color: var(--text-secondary, #8f959e);
+        }
+
+        .status-section {
+            margin-bottom: 16px;
+        }
+
+        .status-card {
+            background: var(--bg-secondary, #f8f9fa);
+            border-radius: 6px;
+            padding: 12px;
+            border: 1px solid var(--border-color, #e5e6eb);
+        }
+
+        .status-label {
+            font-size: 11px;
+            color: var(--text-secondary, #8f959e);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .status-value {
+            font-size: 13px;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        .status-value.empty {
+            color: var(--text-disabled, #c9cdd4);
+            font-style: italic;
+        }
+
+        .status-value.has-value {
+            color: var(--text-primary, #1f2329);
+        }
+
+        .action-section {
+            margin-top: 16px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #3370ff;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #2b5ac9;
+        }
+
+        .help-section {
+            margin-top: 16px;
+            padding: 12px;
+            background: var(--bg-info, #f2f3f5);
+            border-radius: 6px;
+        }
+
+        .help-section h3 {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .help-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .help-section li {
+            font-size: 11px;
+            margin-bottom: 4px;
+            padding-left: 14px;
+            position: relative;
+            color: var(--text-secondary, #8f959e);
+        }
+
+        .help-section li:before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            font-weight: bold;
+        }
+
+        .message-box {
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: none;
+        }
+
+        .message-box.show {
+            display: block;
+        }
+
+        .message-box.success {
+            background: var(--bg-success, #e6ffed);
+            color: var(--text-success, #00a854);
+            border: 1px solid var(--border-success, #b7ebc4);
+        }
+
+        .message-box.error {
+            background: var(--bg-error, #fff2f0);
+            color: var(--text-error, #ff4d4f);
+            border: 1px solid var(--border-error, #ffccc7);
+        }
+
+        .message-box.info {
+            background: var(--bg-info, #e6f7ff);
+            color: var(--text-info, #0066ff);
+            border: 1px solid var(--border-info, #bae0ff);
+        }
+
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 410px) {
+            body {
+                padding: 12px;
+            }
+            .header {
+                margin-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📁 文件夹路径快捷打开</h1>
+            <p>选中文本列中的文件夹路径，一键打开本地文件夹</p>
+        </div>
+
+        <div class="status-section">
+            <div class="status-card">
+                <div class="status-label">当前选中单元格内容</div>
+                <div id="selectedValue" class="status-value empty">未选中任何单元格</div>
+            </div>
+        </div>
+
+        <div class="action-section">
+            <button id="openFolderBtn" class="btn btn-primary" disabled>
+                打开文件夹
+            </button>
+        </div>
+
+        <div id="messageBox" class="message-box"></div>
+
+        <div class="help-section">
+            <h3>📖 使用说明</h3>
+            <ul>
+                <li>选中一个文本列单元格</li>
+                <li>确保单元格内容是有效的文件夹路径</li>
+                <li>支持格式：C:\路径\文件夹 或 /Users/用户/路径</li>
+                <li>点击"打开文件夹"按钮即可跳转</li>
+                <li>如果路径不存在，将显示错误提示</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 引入多维表格 SDK -->
+    <script src="https://lf1-cdn-tos.bytegoofy.com/obj/eden-sdk/uhf/1.0.0/bitable-sdk.js"></script>
+    <script>
+        // 状态管理
+        let currentCellValue = '';
+        let currentRecordId = '';
+        let currentFieldId = '';
+
+        // DOM 元素
+        const selectedValueEl = document.getElementById('selectedValue');
+        const openFolderBtn = document.getElementById('openFolderBtn');
+        const messageBox = document.getElementById('messageBox');
+
+        // 初始化
+        async function init() {
+            try {
+                console.log('插件初始化开始');
+
+                // 等待 bitable SDK 加载
+                await waitForBitable();
+
+                console.log('bitable SDK 已加载');
+                await setupPlugin();
+
+            } catch (error) {
+                console.error('初始化失败:', error);
+                showMessage('插件初始化失败: ' + error.message, 'error');
+            }
+        }
+
+        // 等待 bitable SDK 加载
+        function waitForBitable() {
+            return new Promise((resolve, reject) => {
+                let attempts = 0;
+                const maxAttempts = 100; // 最多等待10秒
+
+                const checkInterval = setInterval(() => {
+                    attempts++;
+                    if (typeof bitable !== 'undefined' && bitable.base) {
+                        clearInterval(checkInterval);
+                        console.log('bitable SDK 加载成功');
+                        resolve();
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(checkInterval);
+                        reject(new Error('bitable SDK 加载超时，请确保在多维表格环境中使用'));
+                    }
+                }, 100);
+            });
+        }
+
+        // 设置插件功能
+        async function setupPlugin() {
+            try {
+                showMessage('正在初始化插件...', 'info');
+
+                // 获取初始选中的单元格
+                const selection = await bitable.selection.getSelection();
+                if (selection && selection.recordId && selection.fieldId) {
+                    currentRecordId = selection.recordId;
+                    currentFieldId = selection.fieldId;
+                    await updateCellValue();
+                }
+
+                // 监听选区变化
+                bitable.selection.onSelectionChange(async (event) => {
+                    try {
+                        const { recordId, fieldId } = event.data;
+                        currentRecordId = recordId;
+                        currentFieldId = fieldId;
+                        await updateCellValue();
+                    } catch (error) {
+                        console.error('选区变化监听失败:', error);
+                    }
+                });
+
+                hideMessage();
+                console.log('插件设置完成');
+
+            } catch (error) {
+                console.error('插件设置失败:', error);
+                showMessage('插件设置失败: ' + error.message, 'error');
+            }
+        }
+
+        // 更新单元格值
+        async function updateCellValue() {
+            try {
+                if (!currentRecordId || !currentFieldId) {
+                    selectedValueEl.textContent = '未选中任何单元格';
+                    selectedValueEl.className = 'status-value empty';
+                    openFolderBtn.disabled = true;
+                    currentCellValue = '';
+                    return;
+                }
+
+                const table = await bitable.base.getActiveTable();
+                const field = await table.getField(currentFieldId);
+                const value = await field.getValue(currentRecordId);
+
+                currentCellValue = value || '';
+
+                if (currentCellValue) {
+                    selectedValueEl.textContent = currentCellValue;
+                    selectedValueEl.className = 'status-value has-value';
+                    openFolderBtn.disabled = false;
+                } else {
+                    selectedValueEl.textContent = '单元格为空';
+                    selectedValueEl.className = 'status-value empty';
+                    openFolderBtn.disabled = true;
+                }
+
+                hideMessage();
+
+            } catch (error) {
+                console.error('获取单元格值失败:', error);
+                selectedValueEl.textContent = '读取失败';
+                selectedValueEl.className = 'status-value empty';
+                openFolderBtn.disabled = true;
+            }
+        }
+
+        // 显示消息
+        function showMessage(text, type = 'info') {
+            messageBox.textContent = text;
+            messageBox.className = `message-box show ${type}`;
+        }
+
+        // 隐藏消息
+        function hideMessage() {
+            messageBox.className = 'message-box';
+        }
+
+        // 验证路径格式
+        function isValidPath(path) {
+            if (!path || typeof path !== 'string') return false;
+
+            const trimmedPath = path.trim();
+
+            // Windows 路径格式: C:\, D:\, 等
+            const windowsPathRegex = /^[A-Za-z]:\\/;
+            // Unix/Mac 路径格式: /, ~/
+            const unixPathRegex = /^[/~]/;
+
+            return windowsPathRegex.test(trimmedPath) || unixPathRegex.test(trimmedPath);
+        }
+
+        // 打开文件夹
+        async function openFolder() {
+            try {
+                if (!currentCellValue) {
+                    showMessage('请先选中一个包含文件夹路径的单元格', 'error');
+                    return;
+                }
+
+                const path = currentCellValue.trim();
+
+                // 验证路径格式
+                if (!isValidPath(path)) {
+                    showMessage('路径格式不正确，请使用以下格式之一：\n• Windows: C:\\path\\to\\folder\n• Mac/Linux: /path/to/folder', 'error');
+                    return;
+                }
+
+                showMessage('正在打开文件夹...', 'info');
+
+                // 尝试使用 file:// 协议打开路径
+                let fileUrl = '';
+                if (path.startsWith('/') || path.startsWith('~')) {
+                    // Unix/Mac 路径
+                    fileUrl = `file://${path}`;
+                } else if (/^[A-Za-z]:\\/.test(path)) {
+                    // Windows 路径，需要转换反斜杠为正斜杠
+                    const convertedPath = path.replace(/\\/g, '/');
+                    fileUrl = `file:///${convertedPath}`;
+                }
+
+                if (fileUrl) {
+                    // 尝试打开
+                    window.open(fileUrl, '_blank');
+                    showMessage('已尝试打开文件夹，请查看弹出的窗口', 'success');
+                } else {
+                    showMessage('无法处理该路径格式', 'error');
+                }
+
+            } catch (error) {
+                console.error('打开文件夹失败:', error);
+                showMessage('打开文件夹失败，请检查路径是否正确', 'error');
+            }
+        }
+
+        // 绑定事件
+        openFolderBtn.addEventListener('click', openFolder);
+
+        // 启动插件
+        init();
+    </script>
+</body>
+</html>
